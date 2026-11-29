@@ -321,7 +321,15 @@ const StoreApp = (() => {
     return Number.isInteger(val) ? `¥${val}` : `¥${val.toFixed(2)}`;
   }
 
+  function isSingleSpec(p) {
+    if (!p) return false;
+    const m = String(p.specMediumLabel || '').trim();
+    const l = String(p.specLargeLabel || '').trim();
+    return Boolean(m && (!l || m === l));
+  }
+
   function getSpecLabel(p, spec) {
+    if (isSingleSpec(p)) return p.specMediumLabel || p.specLargeLabel || '经典正装';
     return spec === 'large'
       ? (p.specLargeLabel || '大杯 · 100ml')
       : (p.specMediumLabel || '中杯 · 50ml');
@@ -1116,7 +1124,7 @@ const StoreApp = (() => {
     const promoRibbon = h(
       'div',
       { className: 'cat-promo-ribbon' },
-      `在线选购全系 ${meta.label}，中杯与大杯统一 RMB 200，享顺丰免费送货上门。`,
+      `在线选购全系 ${meta.label}，统一体验价 RMB 200，任选满 2 件即享顺丰包邮直达。`,
       h('button', { type: 'button', onClick: () => navigateShop(catKey) }, `选购${meta.label} ›`)
     );
 
@@ -1217,7 +1225,7 @@ const StoreApp = (() => {
       { eyebrow: '极简双规格', title: '中杯与大杯，统一 RMB 200。', copy: `无论随身中杯还是典藏大杯，全系 ${items.length} 款均享限时一口价，轻松入手心仪大牌。` },
       { eyebrow: '灵活的付款方式', title: '扫码直付，即刻确认订单。', copy: '支持官方支付宝扫码支付，完成付款立即生成专属订单号，随时查询状态。' },
       { eyebrow: '免费个性定制', title: '高定礼盒，随单免费奉上。', copy: '每一款商品均附赠专属礼盒与免费 20 字定制贺卡，自用送礼皆显质感。' },
-      { eyebrow: '免费送货上门', title: '顺丰直发，物流单号同步。', copy: '发货后运单号实时同步至您的账户订单与查询页，全程透明可追踪。' }
+      { eyebrow: '顺丰包邮礼遇', title: '满 2 件顺丰包邮，全程可追踪。', copy: '全站任选满 2 件即享顺丰速运免费直达，发货后运单号实时同步至订单查询页。' }
     ];
 
     const incentiveSection = h(
@@ -1344,14 +1352,17 @@ const StoreApp = (() => {
 
     const catMeta = getCategoryMeta(p.category);
     const isPerfume = p.category === 'perfume';
-    const distinctPair = hasDistinctSpecPhotos(p);
+    const singleSpec = isSingleSpec(p);
+    const distinctPair = !singleSpec && hasDistinctSpecPhotos(p);
     const palette = getChromaticPalette(p, accent);
     const allChips = (story?.layers || []).flatMap((L) => L.chips || []).slice(0, 6);
     const sCards = story?.storyCards || [
       { eyebrow: `${p.brand} · 旗舰臻选`, title: `${p.brandCn} ${p.name}`, body: p.description },
       { eyebrow: '核心结构', title: p.topNotes, body: p.heartNotes },
       { eyebrow: '体验建议', title: p.baseNotes, body: p.subhead },
-      { eyebrow: '双规格实拍', title: `${p.specMediumLabel} / ${p.specLargeLabel}`, body: `双规格统一体验价 ${formatRmb(p.priceMedium)}。` }
+      singleSpec
+        ? { eyebrow: '经典单规格', title: p.specMediumLabel, body: `单一热销正装统一体验价 ${formatRmb(p.priceMedium)}。` }
+        : { eyebrow: '双规格实拍', title: `${p.specMediumLabel} / ${p.specLargeLabel}`, body: `双规格统一体验价 ${formatRmb(p.priceMedium)}。` }
     ];
 
     // 6 张与单品 1 对 1 对应的 Chromatic 扇形→台阶艺术卡（全员独特文案 + 实拍图 + 指标）
@@ -1416,38 +1427,68 @@ const StoreApp = (() => {
           h('div', { className: 'chrom-card-art-sub' }, isPerfume ? `扩香 ${p.sillage || 88} · 持久稳态` : `肤感 ${p.sillage || 90} · 专柜口碑`)
         ]
       },
-      {
-        num: '05',
-        tag: p.specMediumLabel,
-        eyebrow: `05 / 06 · 中杯官方实拍 · ${p.specMediumLabel}`,
-        titleLead: `${p.specMediumLabel}，轻盈随行。`,
-        titleAccent: `${formatRmb(p.priceMedium)} 均一体验`,
-        body: `${story?.specNoteMedium || '紧凑便携瓶型，适合日常通勤与随身补妆补香。'} ${sCards[3]?.body || ''}`,
-        captionTitle: p.specMediumLabel,
-        captionSub: distinctPair ? '官方中杯实拍瓶型' : '便携中杯规格',
-        light: true,
-        bg: palette.arr[4],
-        renderArt: () => h('img', { src: getSpecImage(p, 'medium'), alt: p.specMediumLabel, style: distinctPair ? {} : { transform: 'scale(0.8)' }, decoding: 'async' })
-      },
-      {
-        num: '06',
-        tag: p.specLargeLabel,
-        eyebrow: `06 / 06 · 大杯官方实拍 · ${p.specLargeLabel}`,
-        titleLead: `${p.specLargeLabel}，典藏气场。`,
-        titleAccent: `同样 ${formatRmb(p.priceLarge)} 入手`,
-        body: `${story?.specNoteLarge || '旗舰大容量瓶型，居家陈列与长期回购更具仪式感。'} 专柜官方参考价 ${formatRmb(p.retailPrice || 680)}，随单均免费配赠高定礼盒与定制贺卡。`,
-        captionTitle: p.specLargeLabel,
-        captionSub: distinctPair ? '官方大杯实拍瓶型' : '典藏大杯规格',
-        light: true,
-        bg: palette.arr[5],
-        renderArt: () => h('img', { src: getSpecImage(p, 'large'), alt: p.specLargeLabel, decoding: 'async' })
-      }
+      singleSpec
+        ? {
+            num: '05',
+            tag: p.specMediumLabel,
+            eyebrow: `05 / 06 · 专柜经典正装 · ${p.specMediumLabel}`,
+            titleLead: `${p.specMediumLabel}，热销经典规格。`,
+            titleAccent: `${formatRmb(p.priceMedium)} 礼遇价`,
+            body: `专柜最畅销黄金容量正装，统一体验价 ${formatRmb(p.priceMedium)}，随单附赠高定礼盒与定制贺卡。`,
+            captionTitle: p.specMediumLabel,
+            captionSub: '专柜人气经典正装',
+            light: true,
+            bg: palette.arr[4],
+            renderArt: () => h('img', { src: getDisplayImage(p), alt: p.specMediumLabel, decoding: 'async' })
+          }
+        : {
+            num: '05',
+            tag: p.specMediumLabel,
+            eyebrow: `05 / 06 · 中杯官方实拍 · ${p.specMediumLabel}`,
+            titleLead: `${p.specMediumLabel}，轻盈随行。`,
+            titleAccent: `${formatRmb(p.priceMedium)} 均一体验`,
+            body: `${story?.specNoteMedium || '紧凑便携瓶型，适合日常通勤与随身补妆补香。'} ${sCards[3]?.body || ''}`,
+            captionTitle: p.specMediumLabel,
+            captionSub: distinctPair ? '官方中杯实拍瓶型' : '便携中杯规格',
+            light: true,
+            bg: palette.arr[4],
+            renderArt: () => h('img', { src: getSpecImage(p, 'medium'), alt: p.specMediumLabel, style: distinctPair ? {} : { transform: 'scale(0.8)' }, decoding: 'async' })
+          },
+      singleSpec
+        ? {
+            num: '06',
+            tag: '顺丰礼遇',
+            eyebrow: '06 / 06 · 满 2 件顺丰包邮 · AURA 礼遇',
+            titleLead: '满 2 件顺丰包邮，礼盒随单奉上。',
+            titleAccent: `同样 ${formatRmb(p.priceMedium)} 入手`,
+            body: `专柜官方参考价 ${formatRmb(p.retailPrice || 680)}，随单均免费配赠高定礼盒与定制贺卡，全站任选满 2 件即享顺丰速运免费直达。`,
+            captionTitle: `${p.brandCn} ${p.name}`,
+            captionSub: '任选满 2 件享顺丰包邮',
+            light: true,
+            bg: palette.arr[5],
+            renderArt: () => h('img', { src: getDisplayImage(p), alt: `${p.brandCn} ${p.name}`, decoding: 'async' })
+          }
+        : {
+            num: '06',
+            tag: p.specLargeLabel,
+            eyebrow: `06 / 06 · 大杯官方实拍 · ${p.specLargeLabel}`,
+            titleLead: `${p.specLargeLabel}，典藏气场。`,
+            titleAccent: `同样 ${formatRmb(p.priceLarge)} 入手`,
+            body: `${story?.specNoteLarge || '旗舰大容量瓶型，居家陈列与长期回购更具仪式感。'} 专柜官方参考价 ${formatRmb(p.retailPrice || 680)}，随单均免费配赠高定礼盒与定制贺卡。`,
+            captionTitle: p.specLargeLabel,
+            captionSub: distinctPair ? '官方大杯实拍瓶型' : '典藏大杯规格',
+            light: true,
+            bg: palette.arr[5],
+            renderArt: () => h('img', { src: getSpecImage(p, 'large'), alt: p.specLargeLabel, decoding: 'async' })
+          }
     ];
 
     const ribbon = h(
       'div',
       { className: 'prod-detail-ribbon' },
-      `中杯与大杯统一体验价 ${formatRmb(p.priceMedium)}，随单附赠高定礼盒与顺丰免费直达。`,
+      singleSpec
+        ? `${p.specMediumLabel} 统一体验价 ${formatRmb(p.priceMedium)}，随单附赠高定礼盒，任选满 2 件享顺丰包邮直达。`
+        : `中杯与大杯统一体验价 ${formatRmb(p.priceMedium)}，随单附赠高定礼盒，任选满 2 件享顺丰包邮直达。`,
       h('button', { type: 'button', onClick: () => navigateShop(p.category) }, `选购${catMeta.label} ›`)
     );
 
@@ -1495,7 +1536,7 @@ const StoreApp = (() => {
       h(
         'div',
         null,
-        h('div', { className: 'chrom-hero-eyebrow' }, h('i', null), `${p.brand} · 专柜参考价 ${formatRmb(p.retailPrice || 680)} · 双规格限时 ${formatRmb(p.priceMedium)}`),
+        h('div', { className: 'chrom-hero-eyebrow' }, h('i', null), `${p.brand} · 专柜参考价 ${formatRmb(p.retailPrice || 680)} · ${singleSpec ? '经典正装' : '双规格'}限时 ${formatRmb(p.priceMedium)}`),
         h('h1', { className: 'chrom-hero-h1' }, `${p.brandCn} ${p.name}`, h('span', null, getAppleHeroHeadline(p)))
       ),
       h(
@@ -1530,7 +1571,7 @@ const StoreApp = (() => {
       h(
         'div',
         { className: 'chrom-stair-stats' },
-        h('div', null, h('div', { className: 'chrom-stat-val' }, formatRmb(p.priceMedium)), h('div', { className: 'chrom-stat-lbl' }, '中/大杯统一价')),
+        h('div', null, h('div', { className: 'chrom-stat-val' }, formatRmb(p.priceMedium)), h('div', { className: 'chrom-stat-lbl' }, singleSpec ? '经典正装一口价' : '中/大杯统一价')),
         h('div', null, h('div', { className: 'chrom-stat-val' }, formatRmb(p.retailPrice || 680)), h('div', { className: 'chrom-stat-lbl' }, '专柜官方参考价')),
         h('div', null, h('div', { className: 'chrom-stat-val' }, `${p.longevity || 92}%`), h('div', { className: 'chrom-stat-lbl' }, isPerfume ? '留香持久指数' : '专柜修护口碑'))
       )
@@ -2124,34 +2165,38 @@ const StoreApp = (() => {
       h(
         'div',
         { className: 'prod-spec-compare-inner' },
-        h(
-          'div',
-          { className: 'spec-compare-head' },
-          h(
-            'div',
-            null,
-            h('div', { className: 'prod-chromatic-eyebrow' }, distinctPair ? 'DUAL PACKSHOT · 官方中大杯实瓶对照' : 'SIZE COMPARISON · 双规格比例对照'),
-            h('h2', { className: 'prod-highlights-h2', 'data-wipe': true }, '中杯与大杯，一眼见分晓。')
-          ),
-          h('div', { className: 'spec-preset-pills' }, presetButtons)
-        ),
-        compareStageEl,
-        h(
-          'div',
-          { className: 'spec-compare-cards' },
-          h(
-            'div',
-            { className: 'spec-compare-card' },
-            h('div', null, h('h4', null, p.specMediumLabel), h('p', null, story?.specNoteMedium || '紧凑便携瓶身，适合日常随身与精致初体验。')),
-            h('button', { type: 'button', className: 'prod-pill-dark-outline', onClick: () => navigateBuy(p.id, 'medium') }, `选购中杯 ${formatRmb(p.priceMedium)}`)
-          ),
-          h(
-            'div',
-            { className: 'spec-compare-card' },
-            h('div', null, h('h4', null, p.specLargeLabel), h('p', null, story?.specNoteLarge || '旗舰典藏大容量瓶身，居家陈列与长期回购首选。')),
-            h('button', { type: 'button', className: 'apple-pill-solid sm', onClick: () => navigateBuy(p.id, 'large') }, `选购大杯 ${formatRmb(p.priceLarge)}`)
-          )
-        ),
+        ...(singleSpec
+          ? []
+          : [
+              h(
+                'div',
+                { className: 'spec-compare-head' },
+                h(
+                  'div',
+                  null,
+                  h('div', { className: 'prod-chromatic-eyebrow' }, distinctPair ? 'DUAL PACKSHOT · 官方中大杯实瓶对照' : 'SIZE COMPARISON · 双规格比例对照'),
+                  h('h2', { className: 'prod-highlights-h2', 'data-wipe': true }, '中杯与大杯，一眼见分晓。')
+                ),
+                h('div', { className: 'spec-preset-pills' }, presetButtons)
+              ),
+              compareStageEl,
+              h(
+                'div',
+                { className: 'spec-compare-cards' },
+                h(
+                  'div',
+                  { className: 'spec-compare-card' },
+                  h('div', null, h('h4', null, p.specMediumLabel), h('p', null, story?.specNoteMedium || '紧凑便携瓶身，适合日常随身与精致初体验。')),
+                  h('button', { type: 'button', className: 'prod-pill-dark-outline', onClick: () => navigateBuy(p.id, 'medium') }, `选购中杯 ${formatRmb(p.priceMedium)}`)
+                ),
+                h(
+                  'div',
+                  { className: 'spec-compare-card' },
+                  h('div', null, h('h4', null, p.specLargeLabel), h('p', null, story?.specNoteLarge || '旗舰典藏大容量瓶身，居家陈列与长期回购首选。')),
+                  h('button', { type: 'button', className: 'apple-pill-solid sm', onClick: () => navigateBuy(p.id, 'large') }, `选购大杯 ${formatRmb(p.priceLarge)}`)
+                )
+              )
+            ]),
         h(
           'div',
           { className: 'prod-dark-cta-banner' },
@@ -2159,13 +2204,19 @@ const StoreApp = (() => {
             'div',
             null,
             h('div', { style: { fontSize: '24px', fontWeight: '700', color: 'var(--pd-ink)' } }, `选购 ${p.brandCn} ${p.name}`),
-            h('div', { style: { fontSize: '14.5px', color: 'var(--pd-muted)', marginTop: '6px' } }, `${p.specMediumLabel} 与 ${p.specLargeLabel} 统一 ${formatRmb(p.priceMedium)} · 享免费顺丰送货上门`)
+            h(
+              'div',
+              { style: { fontSize: '14.5px', color: 'var(--pd-muted)', marginTop: '6px' } },
+              singleSpec
+                ? `${p.specMediumLabel} · 统一体验价 ${formatRmb(p.priceMedium)} · 任选满 2 件享顺丰包邮直达`
+                : `${p.specMediumLabel} 与 ${p.specLargeLabel} 统一 ${formatRmb(p.priceMedium)} · 任选满 2 件享顺丰包邮直达`
+            )
           ),
           h(
             'div',
             { style: { display: 'flex', gap: '12px', flexWrap: 'wrap' } },
             h('button', { type: 'button', className: 'prod-pill-dark-outline', style: { padding: '10px 20px', fontSize: '14.5px' }, onClick: () => navigateCategory(p.category) }, `返回${catMeta.label}全系`),
-            h('button', { type: 'button', className: 'apple-pill-solid', onClick: () => navigateBuy(p.id) }, '立即购买')
+            h('button', { type: 'button', className: 'apple-pill-solid', onClick: () => navigateBuy(p.id, 'medium') }, '立即购买')
           )
         )
       )
@@ -2231,7 +2282,7 @@ const StoreApp = (() => {
             '深入探索'
           )
         ),
-        h('div', { className: 'shop-card-specs-line' }, `中杯 ${medShort} / 大杯 ${lgShort}`),
+        h('div', { className: 'shop-card-specs-line' }, isSingleSpec(p) ? p.specMediumLabel : `中杯 ${medShort} / 大杯 ${lgShort}`),
         h(
           'div',
           { className: 'shop-card-footer' },
@@ -2446,8 +2497,11 @@ const StoreApp = (() => {
     state.buyConfig.product = p;
 
     const story = getProductStory(p);
-    const distinctPair = hasDistinctSpecPhotos(p);
-    const { spec, quantity, wantsEngraving, engraving, slideIndex, showSpecHelp, openFaq } = state.buyConfig;
+    const singleSpec = isSingleSpec(p);
+    if (singleSpec) state.buyConfig.spec = 'medium';
+    const distinctPair = !singleSpec && hasDistinctSpecPhotos(p);
+    const { quantity, wantsEngraving, engraving, slideIndex, showSpecHelp, openFaq } = state.buyConfig;
+    const spec = singleSpec ? 'medium' : state.buyConfig.spec;
     const unitPrice = spec === 'large' ? p.priceLarge : p.priceMedium;
     const total = Number((unitPrice * quantity).toFixed(2));
     const medLabel = getSpecLabel(p, 'medium');
@@ -2469,7 +2523,7 @@ const StoreApp = (() => {
             src: getSpecImage(p, spec),
             alt: `${p.brandCn} ${p.name} ${getSpecLabel(p, spec)}`,
             id: 'buyGalleryImg',
-            className: `buy-gallery-img size-${spec} ${distinctPair ? '' : 'fallback-scale'}`,
+            className: `buy-gallery-img size-${singleSpec ? 'large' : spec} ${(singleSpec || distinctPair) ? '' : 'fallback-scale'}`,
             decoding: 'async'
           })
         )
@@ -2502,7 +2556,7 @@ const StoreApp = (() => {
       h(
         'div',
         { style: { marginTop: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', color: '#6e6e73', padding: '0 4px', gap: '12px' } },
-        h('span', { id: 'buySelectedSpecCaption' }, `当前已选：${spec === 'large' ? (story?.specNoteLarge || lgLabel) : (story?.specNoteMedium || medLabel)}`),
+        h('span', { id: 'buySelectedSpecCaption' }, singleSpec ? `当前规格：${medLabel} · 专柜人气经典正装` : `当前已选：${spec === 'large' ? (story?.specNoteLarge || lgLabel) : (story?.specNoteMedium || medLabel)}`),
         h('button', { type: 'button', className: 'apple-text-cta', style: { fontSize: '12.5px', flexShrink: '0' }, onClick: () => navigateProduct(p.id) }, `深入探索 ${p.name} ›`)
       )
     );
@@ -2513,38 +2567,47 @@ const StoreApp = (() => {
       h(
         'div',
         null,
-        h('h2', { className: 'buy-step-heading' }, '规格：', h('span', null, '哪一款适合你？')),
+        h('h2', { className: 'buy-step-heading' }, '规格：', h('span', null, singleSpec ? '专柜热销经典正装。' : '哪一款适合你？')),
         h(
           'div',
           { className: 'buy-option-stack' },
-          h(
-            'button',
-            { type: 'button', id: 'buySpecBtnMedium', className: `buy-selector-card ${spec === 'medium' ? 'selected' : ''}`, onClick: () => setBuySpec('medium') },
-            h('div', null, h('div', { className: 'buy-selector-title' }, medLabel), h('div', { className: 'buy-selector-sub' }, story?.specNoteMedium || (isPerfume ? '经典随行装' : '专柜标准正装'))),
-            h('div', { className: 'buy-selector-price' }, h('strong', null, formatRmb(p.priceMedium)), p.retailPrice ? h('small', null, `专柜 ${formatRmb(p.retailPrice)}`) : null)
-          ),
-          h(
-            'button',
-            { type: 'button', id: 'buySpecBtnLarge', className: `buy-selector-card ${spec === 'large' ? 'selected' : ''}`, onClick: () => setBuySpec('large') },
-            h('div', null, h('div', { className: 'buy-selector-title' }, lgLabel), h('div', { className: 'buy-selector-sub' }, story?.specNoteLarge || (isPerfume ? '典藏尊享装' : '大容量尊享装'))),
-            h('div', { className: 'buy-selector-price' }, h('strong', null, formatRmb(p.priceLarge)), h('small', null, '免费送货'))
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'buy-helper-callout',
-              onClick: () => {
-                state.buyConfig.showSpecHelp = !state.buyConfig.showSpecHelp;
-                renderBuyView(p.id);
-              }
-            },
-            h('div', null, h('strong', null, '需要协助选择规格？'), h('span', null, '了解中杯与大杯的容量及使用周期区别。')),
-            h('span', { className: 'buy-helper-plus' }, showSpecHelp ? '−' : '+')
-          ),
-          showSpecHelp
-            ? h('div', { className: 'buy-helper-body' }, `中杯（${medLabel}）轻巧便携，大杯（${lgLabel}）容量翻倍更耐用；两款规格当前均享统一体验价 ${formatRmb(p.priceMedium)}。`)
-            : null
+          singleSpec
+            ? h(
+                'button',
+                { type: 'button', id: 'buySpecBtnMedium', className: 'buy-selector-card selected', onClick: () => setBuySpec('medium') },
+                h('div', null, h('div', { className: 'buy-selector-title' }, medLabel), h('div', { className: 'buy-selector-sub' }, '专柜口碑热销单规格，一步选定')),
+                h('div', { className: 'buy-selector-price' }, h('strong', null, formatRmb(p.priceMedium)), p.retailPrice ? h('small', null, `专柜 ${formatRmb(p.retailPrice)}`) : null)
+              )
+            : [
+                h(
+                  'button',
+                  { type: 'button', id: 'buySpecBtnMedium', className: `buy-selector-card ${spec === 'medium' ? 'selected' : ''}`, onClick: () => setBuySpec('medium') },
+                  h('div', null, h('div', { className: 'buy-selector-title' }, medLabel), h('div', { className: 'buy-selector-sub' }, story?.specNoteMedium || (isPerfume ? '经典随行装' : '专柜标准正装'))),
+                  h('div', { className: 'buy-selector-price' }, h('strong', null, formatRmb(p.priceMedium)), p.retailPrice ? h('small', null, `专柜 ${formatRmb(p.retailPrice)}`) : null)
+                ),
+                h(
+                  'button',
+                  { type: 'button', id: 'buySpecBtnLarge', className: `buy-selector-card ${spec === 'large' ? 'selected' : ''}`, onClick: () => setBuySpec('large') },
+                  h('div', null, h('div', { className: 'buy-selector-title' }, lgLabel), h('div', { className: 'buy-selector-sub' }, story?.specNoteLarge || (isPerfume ? '典藏尊享装' : '大容量尊享装'))),
+                  h('div', { className: 'buy-selector-price' }, h('strong', null, formatRmb(p.priceLarge)), h('small', null, '满 2 件顺丰包邮'))
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'buy-helper-callout',
+                    onClick: () => {
+                      state.buyConfig.showSpecHelp = !state.buyConfig.showSpecHelp;
+                      renderBuyView(p.id);
+                    }
+                  },
+                  h('div', null, h('strong', null, '需要协助选择规格？'), h('span', null, '了解中杯与大杯的容量及使用周期区别。')),
+                  h('span', { className: 'buy-helper-plus' }, showSpecHelp ? '−' : '+')
+                ),
+                showSpecHelp
+                  ? h('div', { className: 'buy-helper-body' }, `中杯（${medLabel}）轻巧便携，大杯（${lgLabel}）容量翻倍更耐用；两款规格当前均享统一体验价 ${formatRmb(p.priceMedium)}。`)
+                  : null
+              ]
         )
       ),
       h(
@@ -2596,7 +2659,7 @@ const StoreApp = (() => {
       h(
         'div',
         null,
-        h('h2', { className: 'buy-step-heading' }, '数量与结账：', h('span', null, '免费送货上门。')),
+        h('h2', { className: 'buy-step-heading' }, '数量与结账：', h('span', null, '满 2 件享顺丰包邮。')),
         h(
           'div',
           { className: 'buy-summary-box' },
@@ -2640,9 +2703,11 @@ const StoreApp = (() => {
     );
 
     const faqs = [
-      { q: '中杯和大杯有什么区别？', a: `中杯（${medLabel}）适合随身携带与日常试用，大杯（${lgLabel}）容量更大更持久；两款规格当前均享同等体验价 ${formatRmb(p.priceMedium)}。` },
+      singleSpec
+        ? { q: '这款产品有哪些规格可选？', a: `本品精选专柜最畅销的经典正装规格（${medLabel}），单一黄金规格直接选购，统一体验价 ${formatRmb(p.priceMedium)}。` }
+        : { q: '中杯和大杯有什么区别？', a: `中杯（${medLabel}）适合随身携带与日常试用，大杯（${lgLabel}）容量更大更持久；两款规格当前均享同等体验价 ${formatRmb(p.priceMedium)}。` },
       { q: '付款后如何查看订单号和物流单号？', a: '扫码完成付款并确认后，页面会立即展示您的专属 AP 订单号。您可点击顶栏右上角购物袋图标，在「个人资料 → 订单 / 凭订单号查询物流」中随时查看发货状态与顺丰单号。' },
-      { q: '是否支持免费礼盒与送货上门？', a: '是的，所有订单均享免费顺丰送货上门与高定礼盒包装，无额外运费。' }
+      { q: '运费与高定礼盒如何安排？', a: '每笔订单均免费附赠高定礼盒与定制贺卡；全站商品任选满 2 件（含同款 2 件或跨品类混搭）即享顺丰速运免费包邮直达。' }
     ];
 
     const faqSection = h(
@@ -2710,7 +2775,7 @@ const StoreApp = (() => {
           h('div', { className: 'buy-page-eyebrow' }, '新款'),
           h('h1', { className: 'buy-page-title' }, `购买 ${p.brandCn} ${p.name}`),
           h('p', { className: 'buy-page-subtitle' }, `${formatRmb(unitPrice)} 起（专柜参考价 ${formatRmb(p.retailPrice || 680)}）`),
-          h('p', { className: 'buy-page-perk' }, '免费顺丰送货上门，随单附赠高定礼盒包装。')
+          h('p', { className: 'buy-page-perk' }, '任选满 2 件即享顺丰包邮直达，随单附赠高定礼盒包装。')
         ),
         h('div', { className: 'buy-two-col' }, leftGallery, rightSteps),
         inboxSection,
@@ -2732,7 +2797,7 @@ const StoreApp = (() => {
             const rect = stage.getBoundingClientRect();
             const nx = ((ev.clientX - rect.left) / rect.width - 0.5) * 2;
             const ny = ((ev.clientY - rect.top) / rect.height - 0.5) * 2;
-            const sc = hasDistinctSpecPhotos(p) ? 1 : (state.buyConfig.spec === 'large' ? 1.05 : 0.84);
+            const sc = (singleSpec || hasDistinctSpecPhotos(p)) ? 1 : (state.buyConfig.spec === 'large' ? 1.05 : 0.84);
             img.style.transform = `scale(${sc}) rotateY(${(nx * 8).toFixed(2)}deg) rotateX(${(-ny * 6).toFixed(2)}deg)`;
           });
         };

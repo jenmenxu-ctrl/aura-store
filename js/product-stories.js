@@ -1050,12 +1050,15 @@ window.ProductStories = (() => {
       };
     });
 
+    const isSingle = Boolean(p.specMediumLabel && (!p.specLargeLabel || p.specMediumLabel === p.specLargeLabel));
     const videoCaptions = [
       `${cleanEnding(p.tagline)}。${storyCards[0].title}`,
       isPerfume
         ? `以「${topChips.slice(0, 2).join('、')}」破开序幕，落入「${baseChips.slice(0, 2).join('、')}」的 ${longHrs} 深邃余韵。`
         : `${p.brandCn} ${p.name} · ${topChips.slice(0, 2).join('与')}，定义专柜级高级体验。`,
-      `${p.specMediumLabel} 与 ${p.specLargeLabel} 实拍双瓶型同享 RMB ${p.priceMedium}，免费附赠高定礼盒。`
+      isSingle
+        ? `${p.specMediumLabel} 专柜热销经典正装享 RMB ${p.priceMedium}，免费附赠高定礼盒。`
+        : `${p.specMediumLabel} 与 ${p.specLargeLabel} 实拍双瓶型同享 RMB ${p.priceMedium}，免费附赠高定礼盒。`
     ];
 
     return {
