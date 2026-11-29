@@ -144,6 +144,10 @@ const AdminApp = (() => {
     document.getElementById('adminLoginScreen').style.display = 'block';
     document.getElementById('adminMainConsole').style.display = 'none';
     document.getElementById('adminLogoutBtn').style.display = 'none';
+    const u = document.getElementById('admUser');
+    if (u) u.value = '';
+    const p = document.getElementById('admPass');
+    if (p) p.value = '';
   }
 
   function showConsoleView() {
@@ -322,7 +326,25 @@ const AdminApp = (() => {
           h('span', { style: { fontSize: '12.5px', color: '#6e6e73' } }, '买家账号：', h('strong', null, o.buyerAccount || '-')),
           o.payerNote ? h('span', { style: { fontSize: '12px', background: '#f0fdf4', color: '#166534', padding: '2px 8px', borderRadius: '6px' } }, `付款备注：${o.payerNote}`) : null
         ),
-        h('div', { style: { fontSize: '19px', fontWeight: '700', color: '#1d1d1f' } }, `实付 ¥${o.totalAmount}`)
+        h(
+          'div',
+          { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
+          h('div', { style: { fontSize: '19px', fontWeight: '700', color: '#1d1d1f' } }, `实付 ¥${o.totalAmount}`),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'admin-delete-order-btn',
+              style: {
+                height: '30px', padding: '0 12px', fontSize: '12px', fontWeight: '500',
+                borderRadius: '980px', border: '1px solid rgba(217, 48, 37, 0.28)',
+                background: '#fff5f5', color: '#d93025', cursor: 'pointer', whiteSpace: 'nowrap'
+              },
+              onClick: () => deleteOrder(o.orderNo)
+            },
+            '删除订单'
+          )
+        )
       ),
       h(
         'div',
@@ -453,6 +475,17 @@ const AdminApp = (() => {
         body: JSON.stringify({ shippingCarrier, trackingNumber, shippingNote, fulfillmentStatus: status })
       });
       showToast(`订单 ${orderNo} 发货物流单号已保存并同步至买家端！`);
+      await refreshData();
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  async function deleteOrder(orderNo) {
+    if (!window.confirm(`确定要永久删除订单 ${orderNo} 吗？删除后无法恢复。`)) return;
+    try {
+      await adminFetch(`/api/admin/orders/${encodeURIComponent(orderNo)}`, { method: 'DELETE' });
+      showToast(`订单 ${orderNo} 已删除`);
       await refreshData();
     } catch (err) {
       showToast(err.message);

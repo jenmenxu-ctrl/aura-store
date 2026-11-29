@@ -158,14 +158,11 @@
       <form onsubmit="AdminApp.submitLogin(event)" style="display:flex;flex-direction:column;gap:14px;">
         <div class="apple-input-group">
           <label>管理员账号</label>
-          <input type="text" class="apple-input" id="admUser" value="admin" required />
+          <input type="text" class="apple-input" id="admUser" placeholder="请输入管理员账号" autocomplete="username" required />
         </div>
         <div class="apple-input-group">
           <label>管理员密码</label>
-          <input type="password" class="apple-input" id="admPass" value="admin888" required />
-        </div>
-        <div style="background:#f5f5f7;border-radius:10px;padding:9px 12px;font-size:12px;color:#6e6e73;">
-          默认管理员账号：<strong>admin</strong> ｜ 默认密码：<strong>admin888</strong>（可在后台设置中修改）
+          <input type="password" class="apple-input" id="admPass" placeholder="请输入管理员密码" autocomplete="current-password" required />
         </div>
         <div id="admLoginErr" style="color:#d93025;font-size:13px;display:none;"></div>
         <button type="submit" class="btn-block-blue">进入商家管理后台</button>
