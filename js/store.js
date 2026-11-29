@@ -426,177 +426,60 @@ const StoreApp = (() => {
     });
   }
 
-  // GitHub Pages 纯静态本地持久化适配层（零后端依赖，国内免 VPN 直连）
-  const GH_USERS_KEY = 'aura_gh_users_v1';
-  const GH_ORDERS_KEY = 'aura_gh_orders_v1';
-  const GH_SESSIONS_KEY = 'aura_gh_sessions_v1';
-  let __ghBootstrapCache = null;
+  const CLOUD_API_BASE = 'https://itiprjeqzpyjalscsryj.supabase.co/functions/v1/aura-api';
 
-  function ghLoadJson(key, fallback) {
-    try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
-  }
-  function ghSaveJson(key, val) {
-    try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
-  }
-  function ghEnsureDemoUser() {
-    const users = ghLoadJson(GH_USERS_KEY, []);
-    if (!users.some((u) => u.account === '13900139000')) {
-      users.push({ id: 1, account: '13900139000', name: '林晓雅', phone: '13900139000', defaultAddress: '上海市静安区南京西路1266号恒隆广场', password: '123456', createdAt: new Date().toISOString() });
-      ghSaveJson(GH_USERS_KEY, users);
-    }
-    return users;
-  }
-  function ghCurrentBuyer() {
-    if (!state.buyerToken) return null;
-    const sessions = ghLoadJson(GH_SESSIONS_KEY, {});
-    const userId = sessions[state.buyerToken];
-    if (!userId) return null;
-    const u = ghEnsureDemoUser().find((x) => x.id === userId);
-    if (!u) return null;
-    return { id: u.id, account: u.account, name: u.name, phone: u.phone, defaultAddress: u.defaultAddress, createdAt: u.createdAt };
+  async function syncLegacyLocalOrdersIfAny() {
+    try {
+      const rawOrders = localStorage.getItem('aura_gh_orders_v1');
+      const rawUsers = localStorage.getItem('aura_gh_users_v1');
+      const legacyOrders = rawOrders ? JSON.parse(rawOrders) : [];
+      const legacyUsers = rawUsers ? JSON.parse(rawUsers) : [];
+      const syncedSet = new Set(JSON.parse(localStorage.getItem('aura_gh_legacy_synced_v1') || '[]'));
+      const pendingOrders = (Array.isArray(legacyOrders) ? legacyOrders : []).filter((o) => o && o.orderNo && !syncedSet.has(o.orderNo));
+
+      if (pendingOrders.length > 0 || (Array.isArray(legacyUsers) && legacyUsers.length > 0 && !localStorage.getItem('aura_gh_users_synced_v1'))) {
+        const res = await fetch(CLOUD_API_BASE + '/api/orders/sync-legacy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ users: legacyUsers, orders: pendingOrders })
+        });
+        if (res.ok) {
+          pendingOrders.forEach((o) => syncedSet.add(o.orderNo));
+          localStorage.setItem('aura_gh_legacy_synced_v1', JSON.stringify([...syncedSet]));
+          localStorage.setItem('aura_gh_users_synced_v1', '1');
+        }
+      }
+
+      // If buyer still holds an old static gh_ token, seamlessly upgrade it to a real cloud session
+      if (state.buyerToken && state.buyerToken.startsWith('gh_')) {
+        const sessions = JSON.parse(localStorage.getItem('aura_gh_sessions_v1') || '{}');
+        const uid = sessions[state.buyerToken];
+        const legacyUser = (Array.isArray(legacyUsers) ? legacyUsers : []).find((u) => u && u.id === uid);
+        if (legacyUser && legacyUser.account && legacyUser.password) {
+          const loginRes = await fetch(CLOUD_API_BASE + '/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ account: legacyUser.account, password: legacyUser.password })
+          });
+          const loginData = await loginRes.json().catch(() => null);
+          if (loginRes.ok && loginData && loginData.ok && loginData.token) {
+            state.buyerToken = loginData.token;
+            state.buyer = loginData.buyer;
+            localStorage.setItem('aura_buyer_token', loginData.token);
+          }
+        }
+      }
+    } catch (_) {}
   }
 
   async function apiFetch(url, options = {}) {
-    const method = (options.method || 'GET').toUpperCase();
-    const body = options.body ? JSON.parse(options.body) : {};
-
-    if (url === '/api/bootstrap' && method === 'GET') {
-      if (!__ghBootstrapCache) {
-        const res = await fetch('./data/bootstrap.json');
-        if (!res.ok) throw new Error('商品数据加载失败');
-        __ghBootstrapCache = await res.json();
-      }
-      return { ...__ghBootstrapCache, buyer: ghCurrentBuyer() };
-    }
-
-    if (url === '/api/auth/register' && method === 'POST') {
-      const account = String(body.account || '').trim().toLowerCase();
-      const name = String(body.name || '').trim();
-      const phone = String(body.phone || account).trim();
-      const password = String(body.password || '');
-      if (!account || account.length < 3) throw new Error('请输入有效的手机号或邮箱账号（至少3位）');
-      if (!name) throw new Error('请输入您的称呼或收件姓名');
-      if (password.length < 6) throw new Error('登录密码长度请不少于 6 位');
-      const users = ghEnsureDemoUser();
-      if (users.some((u) => u.account === account)) throw new Error('该账号已注册，请直接切换至登录界面');
-      const id = users.reduce((m, u) => Math.max(m, u.id || 0), 0) + 1;
-      const ts = new Date().toISOString();
-      const nu = { id, account, name, phone, defaultAddress: '', password, createdAt: ts };
-      users.push(nu);
-      ghSaveJson(GH_USERS_KEY, users);
-      const token = 'gh_' + Date.now() + '_' + Math.random().toString(36).slice(2);
-      const sessions = ghLoadJson(GH_SESSIONS_KEY, {});
-      sessions[token] = id;
-      ghSaveJson(GH_SESSIONS_KEY, sessions);
-      return { ok: true, token, buyer: { id, account, name, phone, defaultAddress: '', createdAt: ts } };
-    }
-
-    if (url === '/api/auth/login' && method === 'POST') {
-      const account = String(body.account || '').trim().toLowerCase();
-      const password = String(body.password || '');
-      const u = ghEnsureDemoUser().find((x) => x.account === account && x.password === password);
-      if (!u) throw new Error('账号或密码不正确，请核对后重试');
-      const token = 'gh_' + Date.now() + '_' + Math.random().toString(36).slice(2);
-      const sessions = ghLoadJson(GH_SESSIONS_KEY, {});
-      sessions[token] = u.id;
-      ghSaveJson(GH_SESSIONS_KEY, sessions);
-      return { ok: true, token, buyer: { id: u.id, account: u.account, name: u.name, phone: u.phone, defaultAddress: u.defaultAddress, createdAt: u.createdAt } };
-    }
-
-    if (url === '/api/auth/logout' && method === 'POST') {
-      const sessions = ghLoadJson(GH_SESSIONS_KEY, {});
-      if (state.buyerToken) delete sessions[state.buyerToken];
-      ghSaveJson(GH_SESSIONS_KEY, sessions);
-      return { ok: true };
-    }
-
-    if (url === '/api/auth/profile' && method === 'PUT') {
-      const buyer = ghCurrentBuyer();
-      if (!buyer) throw new Error('请先登录买家账户');
-      const users = ghEnsureDemoUser();
-      const idx = users.findIndex((u) => u.id === buyer.id);
-      if (idx >= 0) {
-        users[idx].name = String(body.name || buyer.name).trim();
-        users[idx].phone = String(body.phone || buyer.phone).trim();
-        users[idx].defaultAddress = String(body.defaultAddress ?? buyer.defaultAddress).trim();
-        ghSaveJson(GH_USERS_KEY, users);
-      }
-      return { ok: true, buyer: ghCurrentBuyer() };
-    }
-
-    if (url === '/api/orders' && method === 'POST') {
-      const buyer = ghCurrentBuyer();
-      if (!buyer) throw new Error('请先登录或注册买家账户后再提交订单');
-      const recipientName = String(body.recipientName || '').trim();
-      const recipientPhone = String(body.recipientPhone || '').trim();
-      const shippingAddress = String(body.shippingAddress || '').trim();
-      const rawItems = Array.isArray(body.items) ? body.items : [];
-      if (!recipientName || !recipientPhone || !shippingAddress) throw new Error('请完整填写收货人姓名、手机号码与详细收货地址');
-      if (rawItems.length === 0) throw new Error('购物袋为空，请先选择心仪商品');
-
-      const validatedItems = [];
-      let totalAmount = 0;
-      for (const item of rawItems) {
-        const prod = state.products.find((p) => p.id === String(item.productId || ''));
-        if (!prod) throw new Error('部分商品已下架，请刷新页面重试');
-        const specKey = item.spec === 'large' ? 'large' : 'medium';
-        const specLabel = specKey === 'large' ? (prod.specLargeLabel || '大杯 · 100ml') : (prod.specMediumLabel || '中杯 · 50ml');
-        const unitPrice = specKey === 'large' ? Number(prod.priceLarge) : Number(prod.priceMedium);
-        const quantity = Math.max(1, Math.min(99, Math.floor(Number(item.quantity) || 1)));
-        const subtotal = Number((unitPrice * quantity).toFixed(2));
-        totalAmount = Number((totalAmount + subtotal).toFixed(2));
-        validatedItems.push({
-          productId: prod.id, brand: prod.brand, brandCn: prod.brandCn, categoryCn: prod.categoryCn,
-          name: prod.name, enName: prod.enName, imageUrl: prod.imageUrl,
-          spec: specKey, specLabel, unitPrice, quantity, engraving: String(item.engraving || '').trim().slice(0, 20), subtotal
-        });
-      }
-
-      const d = new Date();
-      const orderNo = `AP-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${Math.floor(100000 + Math.random() * 900000)}`;
-      const ts = d.toISOString();
-      const orders = ghLoadJson(GH_ORDERS_KEY, []);
-      const order = {
-        id: orders.length + 1, orderNo, userId: buyer.id, buyerAccount: buyer.account,
-        recipientName, recipientPhone, shippingAddress,
-        buyerNote: String(body.buyerNote || '').trim(), payerNote: String(body.payerNote || '').trim(),
-        items: validatedItems, totalAmount, paymentStatus: 'paid', fulfillmentStatus: 'pending_shipment',
-        shippingCarrier: '', trackingNumber: '', shippingNote: '', paidAt: ts, shippedAt: '', deliveredAt: '', createdAt: ts
-      };
-      orders.unshift(order);
-      ghSaveJson(GH_ORDERS_KEY, orders);
-      return { ok: true, order };
-    }
-
-    if (url === '/api/orders/my' && method === 'GET') {
-      const buyer = ghCurrentBuyer();
-      if (!buyer) throw new Error('请先登录买家账户');
-      const orders = ghLoadJson(GH_ORDERS_KEY, []).filter((o) => o.userId === buyer.id);
-      return { ok: true, orders };
-    }
-
-    if (url.startsWith('/api/orders/lookup') && method === 'GET') {
-      const q = new URL(url, location.origin).searchParams.get('orderNo') || '';
-      const orderNo = q.trim().toUpperCase();
-      if (!orderNo) throw new Error('请输入您的订单号');
-      const order = ghLoadJson(GH_ORDERS_KEY, []).find((o) => String(o.orderNo).toUpperCase() === orderNo);
-      if (!order) throw new Error('未在本设备查询到该订单号，如需人工查询物流请联系客服微信 xjm666777999');
-      return { ok: true, order };
-    }
-
-    const receiptMatch = url.match(/^\/api\/orders\/([^/]+)\/confirm-receipt$/);
-    if (receiptMatch && method === 'POST') {
-      const orderNo = decodeURIComponent(receiptMatch[1]);
-      const orders = ghLoadJson(GH_ORDERS_KEY, []);
-      const idx = orders.findIndex((o) => o.orderNo === orderNo);
-      if (idx < 0) throw new Error('未找到对应订单');
-      orders[idx].fulfillmentStatus = 'delivered';
-      orders[idx].deliveredAt = new Date().toISOString();
-      ghSaveJson(GH_ORDERS_KEY, orders);
-      return { ok: true, order: orders[idx] };
-    }
-
-    throw new Error('不支持的操作');
+    const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+    if (state.buyerToken) headers['Authorization'] = `Bearer ${state.buyerToken}`;
+    const targetUrl = url.startsWith('/api/') ? CLOUD_API_BASE + url : url;
+    const res = await fetch(targetUrl, { ...options, headers });
+    const data = await res.json().catch(() => ({ ok: false, error: '网络请求异常，请稍后重试' }));
+    if (!res.ok || !data.ok) throw new Error(data.error || '操作失败');
+    return data;
   }
 
   function saveBag() {
@@ -780,7 +663,8 @@ const StoreApp = (() => {
           { className: 'flyout-secondary-list' },
           staggerLi(4, h('button', { type: 'button', onClick: () => { closeAllFlyouts(); openOrdersModal('lookup'); } }, '订单状态查询')),
           staggerLi(5, h('button', { type: 'button', onClick: () => { closeAllFlyouts(); openOrdersModal('my'); } }, '我的订单')),
-          staggerLi(6, h('button', { type: 'button', onClick: () => { closeAllFlyouts(); handleAccountNavClick(); } }, state.buyer ? `账户 (${state.buyer.name})` : '登录 / 注册'))
+          staggerLi(6, h('button', { type: 'button', onClick: () => { closeAllFlyouts(); handleAccountNavClick(); } }, state.buyer ? `账户 (${state.buyer.name})` : '登录 / 注册')),
+          staggerLi(7, h('a', { href: './admin.html' }, '商家管理后台'))
         )
       );
     } else {
@@ -1030,6 +914,7 @@ const StoreApp = (() => {
         h('li', null, h('button', { type: 'button', onClick: () => { closeAllFlyouts(); openOrdersModal('lookup'); } }, svgIcon('truck'), '凭订单号查询物流')),
         h('li', null, h('button', { type: 'button', onClick: () => { closeAllFlyouts(); handleAccountNavClick(); } }, svgIcon('user'), state.buyer ? `账户 (${state.buyer.name})` : '登录')),
         state.buyer ? h('li', null, h('button', { type: 'button', onClick: () => { closeAllFlyouts(); logoutBuyer(); } }, svgIcon('logout'), '退出登录')) : null,
+        h('li', null, h('a', { href: './admin.html' }, svgIcon('admin'), '管理后台'))
       )
     );
 
@@ -3404,6 +3289,7 @@ const StoreApp = (() => {
   // ==================== 启动初始化 ====================
   async function init() {
     updateBagBadge();
+    await syncLegacyLocalOrdersIfAny();
     try {
       const data = await apiFetch('/api/bootstrap');
       state.products = data.products || [];

@@ -1,0 +1,14 @@
+# Safe keepalive cron: pings the public read-only health endpoint every 3 days with no untrusted inputs or secrets.
+name: Keep Supabase Cloud DB Awake
+
+on:
+  schedule:
+    - cron: "0 4 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping AURA Supabase API health
+        run: curl -fsS "https://itiprjeqzpyjalscsryj.supabase.co/functions/v1/aura-api/health"

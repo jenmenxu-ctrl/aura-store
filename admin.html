@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AURA 商家管理后台 — 200 款热销大牌商品、订单发货与物流单号中心</title>
+  <link rel="stylesheet" href="./css/apple.css" />
+  <style>
+    body { background: #f5f5f7; }
+    .admin-shell {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 28px 24px 72px;
+    }
+    .admin-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 20px 22px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.04);
+      border: 1px solid rgba(0,0,0,0.05);
+    }
+    .kpi-label {
+      font-size: 13px;
+      color: #6e6e73;
+      margin-bottom: 6px;
+    }
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+    .admin-tabs {
+      display: inline-flex;
+      background: rgba(118,118,128,0.12);
+      padding: 4px;
+      border-radius: 14px;
+      margin-bottom: 24px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .admin-tab-btn {
+      border: none;
+      background: none;
+      padding: 9px 20px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #515154;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .admin-tab-btn.active {
+      background: #ffffff;
+      color: #1d1d1f;
+      font-weight: 600;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .admin-panel {
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 26px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.04);
+      border: 1px solid rgba(0,0,0,0.05);
+    }
+    .admin-order-card {
+      border: 1px solid rgba(0,0,0,0.09);
+      border-radius: 18px;
+      padding: 20px 22px;
+      margin-bottom: 18px;
+      background: #ffffff;
+      transition: border-color 0.2s;
+    }
+    .admin-order-card.pending {
+      border-color: rgba(191, 72, 0, 0.35);
+      background: #fffdfb;
+    }
+    .admin-order-card.shipped {
+      border-color: rgba(0, 113, 227, 0.32);
+    }
+    .admin-order-card.delivered {
+      border-color: rgba(29, 131, 72, 0.32);
+    }
+    .ship-form-grid {
+      display: grid;
+      grid-template-columns: 180px 1.2fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+      margin-top: 14px;
+      background: #f5f7fa;
+      padding: 14px 16px;
+      border-radius: 14px;
+    }
+    .admin-prod-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .admin-prod-table th, .admin-prod-table td {
+      text-align: left;
+      padding: 12px 10px;
+      border-bottom: 1px solid rgba(0,0,0,0.07);
+      font-size: 14px;
+      vertical-align: middle;
+    }
+    .admin-prod-table th {
+      color: #6e6e73;
+      font-weight: 600;
+      font-size: 12.5px;
+      white-space: nowrap;
+    }
+    .price-mini-input {
+      width: 92px;
+      height: 36px;
+      border-radius: 8px;
+      border: 1px solid #d2d2d7;
+      padding: 0 10px;
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (max-width: 960px) {
+      .admin-kpi-grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+      .ship-form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="globalnav">
+    <div class="globalnav-inner">
+      <div class="globalnav-brand" style="cursor:default;">
+        <svg width="16" height="19" viewBox="0 0 20 24" fill="currentColor" aria-hidden="true">
+          <rect x="7" y="1" width="6" height="3" rx="1"/>
+          <rect x="8.5" y="4" width="3" height="2"/>
+          <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h7A2.5 2.5 0 0 1 16 7.5v12a3.5 3.5 0 0 1-3.5 3.5h-5A3.5 3.5 0 0 1 4 19.5v-12zm3.5 4.5v6h5v-6h-5z"/>
+        </svg>
+        <span>AURA 商家管理后台 · Store Connect</span>
+      </div>
+      <div class="globalnav-actions">
+        <a href="./" class="nav-icon-btn" style="color:#2997ff;font-weight:500;">← 返回前台 200 款官网</a>
+        <button type="button" class="nav-icon-btn" id="adminLogoutBtn" style="display:none;" onclick="AdminApp.logout()">退出后台</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 管理员登录视图 -->
+  <section id="adminLoginScreen" style="max-width:440px;margin:72px auto;padding:0 20px;display:none;">
+    <div class="admin-panel" style="padding:36px 32px;">
+      <div style="text-align:center;margin-bottom:24px;">
+        <h1 style="font-size:28px;font-weight:600;">登录商家管理后台</h1>
+        <p style="font-size:13.5px;color:#6e6e73;margin-top:6px;">管理买家订单、录入发货快递物流单号、批量调整 200 款商品中杯/大杯价格</p>
+      </div>
+      <form onsubmit="AdminApp.submitLogin(event)" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="apple-input-group">
+          <label>管理员账号</label>
+          <input type="text" class="apple-input" id="admUser" value="admin" required />
+        </div>
+        <div class="apple-input-group">
+          <label>管理员密码</label>
+          <input type="password" class="apple-input" id="admPass" value="admin888" required />
+        </div>
+        <div style="background:#f5f5f7;border-radius:10px;padding:9px 12px;font-size:12px;color:#6e6e73;">
+          默认管理员账号：<strong>admin</strong> ｜ 默认密码：<strong>admin888</strong>（可在后台设置中修改）
+        </div>
+        <div id="admLoginErr" style="color:#d93025;font-size:13px;display:none;"></div>
+        <button type="submit" class="btn-block-blue">进入商家管理后台</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- 管理员主控台 -->
+  <main class="admin-shell" id="adminMainConsole" style="display:none;">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;margin-bottom:22px;">
+      <div>
+        <h1 style="font-size:34px;font-weight:600;letter-spacing:-0.02em;">运营与发货总览</h1>
+        <p style="color:#6e6e73;font-size:14.5px;">实时查看买家扫码支付订单、一键填写快递物流单号、灵活管理 200 款中国销量榜大牌香水与美妆护肤售价</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <span id="adminLiveStatusBadge" style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#1d8348;background:#e8f8ef;padding:6px 12px;border-radius:980px;font-weight:500;">● 云端实时同步（每 15 秒自动查新单）</span>
+        <button type="button" class="btn-apple-primary" onclick="AdminApp.refreshData()">↻ 刷新实时数据</button>
+      </div>
+    </div>
+
+    <div class="admin-kpi-grid" id="adminKpiGrid"></div>
+
+    <div class="admin-tabs">
+      <button type="button" class="admin-tab-btn active" id="admTabOrders" onclick="AdminApp.switchTab('orders')">订单与发货单号管理</button>
+      <button type="button" class="admin-tab-btn" id="admTabProducts" onclick="AdminApp.switchTab('products')">200 款商品与改价管理</button>
+      <button type="button" class="admin-tab-btn" id="admTabBuyers" onclick="AdminApp.switchTab('buyers')">注册买家列表</button>
+      <button type="button" class="admin-tab-btn" id="admTabSettings" onclick="AdminApp.switchTab('settings')">支付宝收款码与设置</button>
+    </div>
+
+    <div id="adminTabViewport"></div>
+  </main>
+
+  <div class="apple-toast" id="appleToast"></div>
+
+  <script src="./js/admin.js"></script>
+</body>
+</html>
